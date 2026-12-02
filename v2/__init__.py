@@ -218,9 +218,21 @@
         带出招投标域名标签。新增 test_bid_project_dialog_v357.py 专项回归。
         schema 仍 v7、零 DDL 改动。
 
+  3.5.8 三个新建窗口统一一窗式（2026-12-03）：
+        「新增询配码项目」「新增订单」的操作逻辑对齐「新增招标项目」——
+        头字段 + 明细表格（添加 / 编辑 / 删除 / 清空）+「导入…」+「下载导入模板」
+        全部收在同一个窗口，点一次保存把头与明细一并落库。
+        新增 ui/code_project_dialog.py（6 字段头 + 10 列明细，复用
+        parse_code_item_file()）、ui/one_window_items.py（三窗口共用的数值格式化、
+        文件过滤与导入报告口径）；dialogs.NewOrderDialog 明细区改为默认展开并
+        接入 parse_order_item_file()，一次 create_from_spec() 单事务落库。
+        _new_code() 用 add_items_bulk() 优先、失败时逐行保存以保住项目头；
+        独立「录入 / 导入明细」动作全部保留，用于已建单据补录。
+        新增 test_one_window_v358.py 专项回归。schema 仍 v7、零 DDL 改动。
+
 设计文档：docs/系统框架设计_v2.2.md
 """
-__version__ = "3.5.7"
+__version__ = "3.5.8"
 
 # ── 品牌与程序集名称（v3.4.3 单一数据源）────────────────────
 # UI、Word 模板、打包脚本、发布脚本、更新器一律引用这里的常量，禁止再写死字面量。

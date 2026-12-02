@@ -39,17 +39,23 @@ class OrderActionsMixin:
     # ── ③ 订单动作 ───────────────────────────────────────
 
     def _new_order(self):
-        """v3.5.3 两段式：新建订单只建订单头，明细由两个独立动作补录"""
+        """v3.5.8 一窗式：订单头 + 明细（录入 / 导入 / 编辑）一次落库。
+
+        明细由对话框 result_spec() 统一给出，OrderService.create_from_spec()
+        单事务写入；0 明细仍允许（只建头），补录动作继续保留。
+        """
         dlg = dialogs.NewOrderDialog(self, self.db)
         if dlg.exec() != QDialog.Accepted or not dlg.result_spec():
             return None
+        spec = dlg.result_spec()
         order = self.orders.create_from_spec(
-            dlg.result_spec(), operator=cur.name(), origin="create_manual",
+            spec, operator=cur.name(), origin="create_manual",
             allow_empty_items=True)
         s = self.orders.summary(order["id"])
         tail = (f"{s['item_count']} 项，实值合计 {s['qty_ordered_real']:g}，"
                 f"价税合计 ¥{s['amount_total']:,.2f}" if s["item_count"]
-                else "明细待录入：选中该单 →「录入订单明细」或「导入订单明细」")
+                else "明细待录入：可在「新增订单」窗口一窗补录，或选中该单 →"
+                     "「录入订单明细」/「导入订单明细」")
         return (f"新建 {order['doc_no']}（{order['order_type']}），"
                 f"订单项目编号「{order['project_no'] or '—'}」，"
                 f"{tail}，状态「{order['status']}」")

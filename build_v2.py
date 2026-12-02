@@ -109,6 +109,8 @@ def main() -> int:
         "--hidden-import", "v2.core.bid_fields",      # v3.5.5 投标明细 15 列模板/解析
         "--hidden-import", "v2.ui.dialogs",
         "--hidden-import", "v2.ui.bid_project_dialog",  # v3.5.7 一窗式新建招投标项目
+        "--hidden-import", "v2.ui.code_project_dialog",  # v3.5.8 一窗式新建询配码项目
+        "--hidden-import", "v2.ui.one_window_items",    # v3.5.8 三个新建窗口共用报告口径
         "--hidden-import", "v2.ui.theme",
         "--hidden-import", "v2.ui.query_panel",
         "--hidden-import", "v2.ui.datefield",       # v3.2.0 弹出日历控件

@@ -85,7 +85,7 @@ class Test342(unittest.TestCase):
     # ── ① 字段统一 + 别名兼容 ──────────────────────────────
 
     def test_01_version(self):
-        self.assertEqual(__version__, "3.5.7")
+        self.assertEqual(__version__, "3.5.8")
         self.assertEqual(CURRENT_SCHEMA_VERSION, 7)
         self.assertEqual(self.db.schema_version(), 7)
 

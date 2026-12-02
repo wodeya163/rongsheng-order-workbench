@@ -48,6 +48,13 @@ if PYSIDE_AVAILABLE:
     # v3.5.7：新建招投标项目一窗式（项目头 + 明细录入/导入）独立成模块，
     # 这里保持同名再导出，主窗口与测试继续用 dialogs.NewBidProjectDialog。
     from .bid_project_dialog import NewBidProjectDialog  # noqa: E402,F401
+    # v3.5.8：新建询配码项目同样一窗式；三个新建窗口共用 one_window_items 的报告口径。
+    from .code_project_dialog import NewCodeProjectDialog  # noqa: E402,F401
+    from .one_window_items import (FILE_FILTERS as ITEM_FILE_FILTERS,  # noqa: E402,F401
+                                   fmt_number as _fmt_number,
+                                   import_report_lines as _import_report_lines,
+                                   parse_number as _parse_number,
+                                   report_brief as _report_brief)
 
     def _brief(text: Any, limit: int = 88) -> str:
         """审计 JSON 摘要：单行 + 截断，避免撑爆表格列宽"""
@@ -466,31 +473,37 @@ if PYSIDE_AVAILABLE:
 
     class NewOrderDialog(ThemedDialog):
         """
-        v3.5.3 两段式建单（对齐询配码项目范式）：本窗口**只建订单头**，
-        明细改由订单管理里选中该单后的「录入订单明细 / 导入订单明细」补录。
+        v3.5.8 一窗式建单（与「新建招投标项目 / 新建询配码项目」同一交互）：
+        订单头 + 明细表格在**同一个窗口**里完成，明细可手工逐行录、可直接在
+        表格里改、可删除/清空、可从 CSV / Excel 一次导入，点一次「创建订单并保存明细」
+        由 OrderService.create_from_spec() 单事务落库。
 
-        为不打断老习惯，下方保留了可勾选的「同时录入订单明细」折叠区（默认关闭）；
-        勾选后仍可像 v2.3 那样建单时一次录入明细。
+        v3.5.3 的两段式（只建头 → 回到主界面选中该单 → 再补明细）已取消；
+        「录入订单明细 / 导入订单明细」两个动作保留，用于给**已建订单**补录。
 
         订单头：订单项目编号 / 客户名称 / 订单类型 / 订单状态 /
                 价税合计 / 交货日期 / 物资数量（= 物资项目数）/ ERP订单编号
                 + 订单来源（v2.9：预设四值 + 可手输）
         明细：  物资代码 / 物资名称 / 实际生产物资名称 / 规格 / 单位 /
-                数量 / 单价 / 总价 / 参数描述
+                数量 / 单价 / 总价 / 参数描述（9 列，取自 core/order_fields.py）
 
         ★ 「数量」必须显式 > 0，是排产唯一数量锚点，绝不取自询配码虚值。
         ★ 总价/价税合计留空自动汇总；「物资数量」= 物资项目数（明细行数，
           Q12 2026-11-07 确认），留空自动取明细行数，填了则原样保留；
           「订单状态」直接指定，确认后才可排产。
+        ★ 明细允许留空（只建头），但不再需要切换窗口：本窗口随时可补。
         ★ 下方「系统溯源（可选）」是链路锚点，不属于 8 个业务字段。
+        ★ 导入复用 core/excelio.parse_order_item_file()，与「导入订单明细」
+          向导同一套 9 列口径，不在这里另写列名映射。
         """
         def __init__(self, parent, db):
             super().__init__(
                 parent, "新建订单",
-                "先建订单头；创建后在订单管理里选中该单，用「录入订单明细 / 导入订单明细」补明细",
-                width=1180, height=730)
+                "一窗完成：填订单头 → 手工录入订单明细或直接导入文件 → 一次保存",
+                width=1180, height=780)
             self.db = db
             self._spec: Optional[Dict[str, Any]] = None
+            self.report: Optional[Dict[str, Any]] = None
             self.columns = ofdefs.form_item_columns()
             v = self.body_layout
 
@@ -598,17 +611,18 @@ if PYSIDE_AVAILABLE:
                 "DialogHint", word_wrap=True)
             v.addWidget(self.hint)
             v.addWidget(theme.label(
-                "【两段式】本窗口先创建订单头 → 回到订单管理选中该单 → 点"
-                "「录入订单明细」逐条填，或用「导入订单明细」从 CSV / Excel 一次导入。"
-                " 明细不再必填，也不会因为文件格式不对导致建单失败。",
+                "【一窗式】本窗口直接录入 / 导入 / 编辑明细，点一次「创建订单并保存明细」"
+                "把订单头与明细一并落库；明细可留空，创建后仍可用"
+                "「录入订单明细 / 导入订单明细」补录。",
                 "DialogHint", word_wrap=True))
 
-            # v3.5.3：明细区默认收起，老习惯仍可勾选后一次录入
-            self.items_box = QGroupBox("同时录入订单明细（可选 · 默认收起）")
+            # v3.5.8：明细区默认展开，与「新建招投标项目 / 新建询配码项目」同一交互
+            self.items_box = QGroupBox("订单明细 · 录入 / 导入 / 编辑（可折叠）")
             self.items_box.setCheckable(True)
-            self.items_box.setChecked(False)
+            self.items_box.setChecked(True)
             self.items_box.setToolTip(
-                "不勾选 = 只建订单头；创建后在订单管理里用两个独立动作补明细")
+                "折叠只隐藏明细区，已录入 / 导入的行仍会随订单一起保存；"
+                "明细留空则只建订单头")
             outer = QVBoxLayout(self.items_box)
             outer.setContentsMargins(10, 10, 10, 10)
             self.items_content = QWidget()
@@ -619,6 +633,28 @@ if PYSIDE_AVAILABLE:
             title_items = QLabel("订单明细 · 9 字段（双击单元格直接改）")
             title_items.setObjectName("SectionTitle")
             iv.addWidget(title_items)
+
+            bar = QHBoxLayout()
+            btn_add = QPushButton("＋ 添加明细行")
+            btn_add.clicked.connect(lambda _=False: self._append_row())
+            btn_del = QPushButton("删除选中行")
+            btn_del.clicked.connect(self._remove_row)
+            btn_clear = QPushButton("清空明细")
+            btn_clear.clicked.connect(self._clear_rows)
+            btn_import = QPushButton("导入订单明细…")
+            btn_import.setObjectName("Primary")
+            btn_import.clicked.connect(self._import_file)
+            btn_tpl = QPushButton("下载导入模板")
+            btn_tpl.clicked.connect(self._download_template)
+            for b in (btn_add, btn_del, btn_clear, btn_import, btn_tpl):
+                bar.addWidget(b)
+            bar.addStretch(1)
+            iv.addLayout(bar)
+
+            # 先建这两个标签：_append_row() 在构造期就会刷新计数
+            self.summary = theme.label("明细 0 行 · 尚未导入文件", "DialogCount")
+            self.issues = QTextEdit()
+
             self.table = theme.style_table(QTableWidget())
             self.table.setEditTriggers(
                 QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed |
@@ -633,34 +669,101 @@ if PYSIDE_AVAILABLE:
             for _ in range(3):
                 self._append_row()
 
-            btn_row = QHBoxLayout()
-            btn_add = QPushButton("＋ 添加明细行")
-            btn_add.clicked.connect(self._append_row)
-            btn_del = QPushButton("删除选中行")
-            btn_del.clicked.connect(self._remove_row)
-            btn_row.addWidget(btn_add)
-            btn_row.addWidget(btn_del)
-            btn_row.addStretch(1)
-            iv.addLayout(btn_row)
+            iv.addWidget(self.summary)
+            self.issues.setReadOnly(True)
+            self.issues.setPlainText("导入报告：选择文件后显示表头定位与逐行校验结果。")
+            self.issues.setMaximumHeight(96)
+            iv.addWidget(self.issues)
+
             outer.addWidget(self.items_content)
             self.items_box.toggled.connect(self.items_content.setVisible)
-            self.items_content.setVisible(False)
+            self.items_content.setVisible(True)
             v.addWidget(self.items_box, 1)
 
-            self.add_buttons(ok_text="创建订单", on_ok=self._validate)
+            self.add_buttons(ok_text="创建订单并保存明细", on_ok=self._validate)
             self._on_type()
 
-        def _append_row(self, _=None):
+        def _append_row(self, item=None, defer_refresh=False, _=None):
+            """追加一行；item 为 parse_order_item_file() 的 9 列字典时按 key 回填。
+
+            不传 item 时是全空白待录行：只有用户填过内容的行才会被收集，
+            避免预填值误判为有效明细（v2.3 以来的口径不变）。
+            """
             r = self.table.rowCount()
             self.table.insertRow(r)
-            # 全空行：只有用户填过内容的行才会被收集，避免预填值误判为有效明细
-            for c in range(len(self.columns)):
-                self.table.setItem(r, c, QTableWidgetItem(""))
+            it = item if isinstance(item, dict) else {}
+            for c, col in enumerate(self.columns):
+                key = col["key"]
+                value = it.get(key, "")
+                if it and key == "unit" and not str(value or "").strip():
+                    value = "件"
+                if value is None:
+                    text = ""
+                elif isinstance(value, (int, float)):
+                    text = _fmt_number(value)
+                else:
+                    text = str(value)
+                self.table.setItem(r, c, QTableWidgetItem(text))
+            if not defer_refresh:
+                self._refresh_count()
 
         def _remove_row(self):
             r = self.table.currentRow()
             if r >= 0:
                 self.table.removeRow(r)
+                self._refresh_count()
+
+        def _clear_rows(self):
+            self.table.setRowCount(0)
+            self.report = None
+            self._refresh_count()
+
+        def _drop_empty_rows(self):
+            for r in range(self.table.rowCount() - 1, -1, -1):
+                if not any(self._text(r, c) for c in range(len(self.columns))):
+                    self.table.removeRow(r)
+
+        def _refresh_count(self):
+            n = sum(1 for r in range(self.table.rowCount())
+                    if any(self._text(r, c) for c in range(len(self.columns))))
+            tail = f" · 最近导入：{_report_brief(self.report)}" if self.report else ""
+            self.summary.setText(f"明细 {n} 行{tail}")
+
+        # ── 一窗式：文件导入 / 模板（v3.5.8）──────────────────
+
+        def _import_file(self):
+            path = theme.pick_path(self, "选择订单明细文件", mode="open",
+                                   filters=ITEM_FILE_FILTERS)
+            if path:
+                self._load(path)
+
+        def _load(self, path: str):
+            """解析文件并把有效明细【追加】到表格；可多次导入累加"""
+            try:
+                rep = excelio.parse_order_item_file(path)
+            except Exception as exc:
+                theme.notify(self, "读取失败", str(exc), kind="error")
+                return
+            self.report = rep
+            self._drop_empty_rows()
+            for it in rep["items"]:
+                self._append_row(it, defer_refresh=True)
+            self.issues.setPlainText("\n".join(_import_report_lines(
+                rep, label="订单明细", extra=[f"文件：{path}"])))
+            self._refresh_count()
+            if not rep["items"]:
+                theme.notify(self, "未读到有效明细",
+                             "表头定位或列识别失败；详情见窗口下方导入报告。",
+                             kind="warn")
+
+        def _download_template(self):
+            path = theme.pick_path(
+                self, "另存订单明细导入模板", mode="save",
+                default_name="订单明细导入模板.xlsx",
+                filters="Excel 工作簿 (*.xlsx);;CSV (*.csv)")
+            if path:
+                excelio.export_template(path, "order_item")
+                theme.notify(self, "模板已生成", f"已保存：{path}")
 
         def _on_type(self, *_):
             internal = self.combo_type.currentData() == "内部订单"
@@ -716,19 +819,13 @@ if PYSIDE_AVAILABLE:
             return items, errors
 
         def _validate(self):
-            # v3.5.3：只有展开了「同时录入明细」才校验明细；默认只建订单头，
-            # 明细由订单管理的两个独立动作补录，绝不因 0 明细拦住建单。
-            if self.items_box.isChecked():
-                items, errors = self._collect_items()
-                if errors:
-                    theme.notify(self, "明细填写有误", "\n".join(errors[:8]) +
-                                 ("\n……" if len(errors) > 8 else ""), kind="warn")
-                    return
-                if not items:
-                    theme.notify(self, "缺少明细", "已展开明细区，请至少录入一行"
-                                 "（或取消勾选，创建后再用「录入订单明细」补录）",
-                                 kind="warn")
-                    return
+            # v3.5.8：明细表格是唯一数据源，始终校验后再一次落库；
+            # 0 明细允许（只建订单头），但绝不因「忘了展开」而静默丢掉已录入的行。
+            items, errors = self._collect_items()
+            if errors:
+                theme.notify(self, "明细填写有误", "\n".join(errors[:8]) +
+                             ("\n……" if len(errors) > 8 else ""), kind="warn")
+                return
             if self.combo_type.currentData() == "内部订单" and \
                     self.combo_bid.currentData() is None:
                 theme.notify(self, "缺少中标项目", "内部订单必须选择来源中标项目；"
@@ -741,9 +838,9 @@ if PYSIDE_AVAILABLE:
             if self._spec is not None:
                 return self._spec
             internal = self.combo_type.currentData() == "内部订单"
-            # 明细区收起时一律返回空明细：创建订单头，后续由独立动作补录
-            items = (self._collect_items()[0] if self.items_box.isChecked()
-                     else [])
+            # v3.5.8：明细表格始终随订单头一起提交；折叠明细区只是隐藏，
+            # 不再丢掉已经录入 / 导入的行。
+            items = self._collect_items()[0]
             return {
                 # 订单头 8 字段
                 "project_no": self.edit_project_no.text().strip(),
@@ -2177,6 +2274,7 @@ else:
     ImportOrderItemsDialog = ThemedDialog # type: ignore[misc,assignment]
     ImportOrdersDialog = ThemedDialog     # type: ignore[misc,assignment]
     NewBidProjectDialog = ThemedDialog    # type: ignore[misc,assignment]
+    NewCodeProjectDialog = ThemedDialog   # type: ignore[misc,assignment]
 
     def ask(*args, **kwargs):
         raise RuntimeError("未安装 PySide6，对话框不可用")

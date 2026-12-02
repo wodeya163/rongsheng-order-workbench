@@ -91,7 +91,7 @@ class Profit350Test(unittest.TestCase):
     # ── ① 版本 / schema ────────────────────────────────────
 
     def test_01_version_and_schema_v7(self):
-        self.assertEqual(__version__, "3.5.7")
+        self.assertEqual(__version__, "3.5.8")
         self.assertEqual(CURRENT_SCHEMA_VERSION, 7)
         self.assertEqual(self.db.schema_version(), 7)
         names = [r["name"] for r in self.db.query(

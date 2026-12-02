@@ -141,10 +141,41 @@ class BidCodeActionsMixin:
     # ── ② 询配码动作 ─────────────────────────────────────
 
     def _new_code(self):
-        data = dialogs.ask(self, "新建询配码项目", dialogs.code_project_fields())
-        if data:
-            p = self.codes.create_project(**data)
-            return p["doc_no"]
+        """v3.5.8 一窗式建项目：项目头 + 询配码明细（手工录入 / 文件导入）一次落库。
+
+        与 _new_bid() 同构：对话框只给 result_spec()，项目头先建、
+        明细批量写入；整批失败时退化为逐行保存，坏行只告警、不回滚项目头。
+        """
+        dlg = dialogs.NewCodeProjectDialog(self, self.db)
+        if dlg.exec() != QDialog.Accepted or not dlg.result:
+            return None
+        spec = dlg.result
+        p = self.codes.create_project(**spec["project"])
+        items = spec.get("items", [])
+        ok, failed = 0, []
+        if items:
+            try:
+                ok = self.codes.add_items_bulk(
+                    p["id"], items, operator=cur.name())["count"]
+            except Exception as exc:                # noqa: BLE001
+                # add_items_bulk 是单事务：一行坏数据会整批回滚。
+                # 退化为逐行保存，保住项目头与其余好行（与招投标口径一致）。
+                failed.append(f"整批导入失败（{exc}），已改为逐行保存")
+                for idx, item in enumerate(items, 1):
+                    try:
+                        self.codes.add_item(p["id"], **item,
+                                            operator=cur.name())
+                        ok += 1
+                    except Exception as row_exc:    # noqa: BLE001
+                        failed.append(f"第 {idx} 行：{row_exc}")
+        msg = f"{p['doc_no']} 已创建"
+        msg += (f"，询配码明细 {ok}/{len(items)} 行" if items else
+                "（明细留空，可后续用「导入配码明细」补录）")
+        if failed:
+            theme.notify(self, "部分明细未保存",
+                         "项目已创建，以下明细未能入库：\n" + "\n".join(failed[:8]),
+                         kind="warn")
+        return msg
 
     def _add_code_item(self):
         pid = self._require(self.tbl_codes, "询配码项目")

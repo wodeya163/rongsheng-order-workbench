@@ -222,11 +222,14 @@ class OrderItemsV353Test(unittest.TestCase):
                          306, "旧的整单导入行为不得被改坏")
 
     # ── 3. UI ──────────────────────────────────────────────
-    def test_13_new_order_dialog_defaults_to_head_only(self):
+    def test_13_new_order_dialog_defaults_one_window(self):
+        # v3.5.8：「新增订单」改一窗式（与新增招标项目 / 新增询配码项目同构），
+        # 明细区默认展开；明细可留空只建头，但已录入的行会随订单头一起提交。
+        # 本用例原本断言 v3.5.3 的「默认收起」，随需求变更同步到新口径。
         d = dialogs.NewOrderDialog(None, self.db)
         self.addCleanup(d.close)
-        self.assertFalse(d.items_box.isChecked(), "明细区默认收起")
-        self.assertFalse(d.items_content.isVisible())
+        self.assertTrue(d.items_box.isChecked(), "明细区默认展开")
+        self.assertTrue(d.items_content.isVisibleTo(d.items_box))
         self.assertEqual(d.table.columnCount(), 9)
         self.assertEqual(d.table.rowCount(), 3)
         self.assertEqual(d.result_spec()["items"], [])
