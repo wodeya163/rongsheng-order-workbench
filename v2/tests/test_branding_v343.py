@@ -61,7 +61,7 @@ class BrandConstantsTest(unittest.TestCase):
     """① 名称单一数据源与更名覆盖面"""
 
     def test_01_version_and_constants(self):
-        self.assertEqual(__version__, "3.5.5")
+        self.assertEqual(__version__, "3.5.6")
         self.assertEqual(APP_TITLE, "榕盛商贸订单管理工作台")
         self.assertEqual(ASSEMBLY_NAME, "订单管理工作台")
         self.assertEqual(EXE_NAME, "订单管理工作台.exe")

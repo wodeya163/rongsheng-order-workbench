@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-① 询报价 / ② 询配码 动作（BidCodeActionsMixin）
+① 招投标项目 / ② 询配码 动作（BidCodeActionsMixin）
 
 每个方法对应左侧操作列表或菜单里的一项动作，统一经 self._run() 包异常。
 本模块由 main_window_v2.py 拆分而来（P2-2），方法实现逐字迁移、未改行为；
@@ -36,7 +36,7 @@ from .common import (VIEW_NAMES, VIEW_KEYS, ACTION_GROUPS, TABLE_ENTITIES,
 
 
 class BidCodeActionsMixin:
-    # ── ① 询报价动作 ─────────────────────────────────────
+    # ── ① 招投标项目动作 ─────────────────────────────────────
 
     def _new_bid(self):
         data = dialogs.ask(self, "新建招投标项目", dialogs.bid_project_fields())

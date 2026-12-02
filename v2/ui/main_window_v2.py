@@ -6,12 +6,12 @@
 布局：顶部菜单栏 / 左侧操作列表 / 中间查询窗口 / 右侧查询结果（主表 + 明细下钻）
 
 六个视图（顺序与 query_panel.VIEWS 一致）：
-  ① 询报价·招投标  ② 询配码项目  ③ 订单管理  ④ 生产排产  ⑤ 溯源穿透  ⑥ 总览与守恒
+  ① 招投标项目  ② 询配码项目  ③ 订单管理  ④ 生产排产  ⑤ 溯源穿透  ⑥ 总览与守恒
 
 模块分工（2026-11-07 由本文件拆出，行为未变）：
   · panels/common.py            视图元数据 / 动作清单 / 表格填充等无业务小工具
   · panels/views.py             视图构建、刷新、过滤、SQL 分页
-  · panels/bid_code_actions.py  询报价与询配码动作
+  · panels/bid_code_actions.py  招投标项目与询配码动作
   · panels/order_actions.py     订单、订单排产、生产关联动作
   · panels/maint_actions.py     溯源、备份恢复、单据维护、审计
   本文件只保留：窗口骨架、菜单、三栏布局、动作包装与启动入口。
@@ -110,7 +110,7 @@ if PYSIDE_AVAILABLE:
             self.page_state: dict = {}
             # 主题挂到 QApplication（不是本窗口），所有弹窗才会继承同一套 QSS
             theme.apply_theme(QApplication.instance())
-            self.setWindowTitle(f"{APP_TITLE}  ·  询报价 / 询配码 / 订单 / 生产排产  v{APP_VERSION}")
+            self.setWindowTitle(f"{APP_TITLE}  ·  招投标项目 / 询配码 / 订单 / 生产排产  v{APP_VERSION}")
             self.resize(1600, 940)
             self.setMinimumSize(1180, 720)
             self._build_ui()
@@ -192,7 +192,7 @@ if PYSIDE_AVAILABLE:
             h.setSpacing(14)
             title = QLabel(APP_TITLE)
             title.setObjectName("PageTitle")
-            sub = QLabel(f"询报价 · 询配码 · 订单 · 生产排产   |   三域一体 · 双链路订单枢纽   |   v{APP_VERSION}")
+            sub = QLabel(f"招投标项目 · 询配码 · 订单 · 生产排产   |   三域一体 · 双链路订单枢纽   |   v{APP_VERSION}")
             sub.setObjectName("SubTitle")
             h.addWidget(title)
             h.addSpacing(10)          # v3.4.3：品牌名变长，与副标题留出呼吸空间
@@ -236,15 +236,14 @@ if PYSIDE_AVAILABLE:
 
             # v3.2.0：菜单措辞与操作导航单一口径（短名、正式、无星号/口语括号）
             m_biz = mb.addMenu("业务(&B)")
-            sub_bid = m_biz.addMenu("询报价与招投标")
-            for text, fn in [("新增招标项目", self._new_bid),
-                             ("录入投标明细", self._add_bid_item),
-                             ("登记报价", self._mark_quoted),
-                             ("登记中标", self._mark_won),
-                             ("登记落标", self._mark_lost),
-                             ("生成内部订单", self._gen_internal),
-                             ("中标转排产", self._won_to_production)]:
-                self._action(sub_bid, text, fn, view="bids")
+            # v3.5.6：业务子菜单直接吃 ACTION_GROUPS 的招投标分组，
+            # 分组名与动作顺序只维护一份，导航 / 菜单 / 快捷栏不会走样
+            title, _key, bid_acts = ACTION_GROUPS[0]
+            sub_bid = m_biz.addMenu(title)
+            for label, fn_name, view, tip in bid_acts:
+                fn = getattr(self, fn_name, None)
+                if fn is not None:
+                    self._action(sub_bid, label, fn, view=view).setToolTip(tip)
             sub_code = m_biz.addMenu("询配码项目")
             for text, fn in [("新增询配码项目", self._new_code),
                              ("录入询配码明细", self._add_code_item),
@@ -374,7 +373,7 @@ if PYSIDE_AVAILABLE:
 
         def _show_policy(self):
             theme.notify(self, "业务口径（六条硬约束）",
-                "1. 询配码域与询报价域完全独立，零外键互指。\n"
+                "1. 询配码域与招投标项目域完全独立，零外键互指。\n"
                 "2. 询配码明细「参考数量」是虚值，仅统计，不参与任何数量校验。\n"
                 "3. 订单明细 qty_ordered 是实值，是生产排产唯一的数量来源。\n"
                 "4. 中标项目 → 一张内部订单 → 产生排产数量；项目本身不直接产生数量。\n"

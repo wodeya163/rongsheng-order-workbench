@@ -113,7 +113,7 @@ class ParseTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_01_version(self):
-        self.assertEqual(__version__, "3.5.5")
+        self.assertEqual(__version__, "3.5.6")
 
     def test_02_docx_two_rows_and_total_row_skipped(self):
         p = write_docx(self.tmp / "c.docx", ROWS_027)

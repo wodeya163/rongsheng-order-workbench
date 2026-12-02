@@ -729,7 +729,7 @@ if PYSIDE_AVAILABLE:
             if self.combo_type.currentData() == "内部订单" and \
                     self.combo_bid.currentData() is None:
                 theme.notify(self, "缺少中标项目", "内部订单必须选择来源中标项目；"
-                             "也可改用「① 询报价 · 生成内部订单」", kind="warn")
+                             "也可改用「① 招投标项目 · 生成内部订单」", kind="warn")
                 return
             self._spec = self.result_spec()
             self.accept()

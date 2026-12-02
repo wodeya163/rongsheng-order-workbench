@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 # PyInstaller --version-file：写入 exe 的 Windows 版本资源。
-# v3.5.5 投标明细导入模板对齐 15 列真实表样；程序集「订单管理工作台」。
+# v3.5.6 操作导航统一「招投标项目」并连排 新建→导入明细→编辑记录；程序集「订单管理工作台」。
 # 该文件是文本化的 VSVersionInfo，PyInstaller 用 eval() 反序列化，勿写执行语句。
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(3, 5, 5, 0),
-    prodvers=(3, 5, 5, 0),
+    filevers=(3, 5, 6, 0),
+    prodvers=(3, 5, 6, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -21,12 +21,12 @@ VSVersionInfo(
           [
             StringStruct('CompanyName', '榕盛商贸'),
             StringStruct('FileDescription', '订单管理工作台'),
-            StringStruct('FileVersion', '3.5.5.0'),
+            StringStruct('FileVersion', '3.5.6.0'),
             StringStruct('InternalName', '订单管理工作台'),
             StringStruct('LegalCopyright', 'Copyright (C) 2026 榕盛商贸'),
             StringStruct('OriginalFilename', '订单管理工作台.exe'),
             StringStruct('ProductName', '榕盛商贸订单管理工作台'),
-            StringStruct('ProductVersion', '3.5.5.0')
+            StringStruct('ProductVersion', '3.5.6.0')
           ]
         )
       ]

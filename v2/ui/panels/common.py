@@ -23,25 +23,28 @@ except ImportError:                    # pragma: no cover - 无 Qt 环境
     _QT_OK = False
 
 # 纯数据：零依赖环境下导入本模块也安全
-VIEW_NAMES = ["① 询报价·招投标", "② 询配码项目", "③ 订单管理",
+VIEW_NAMES = ["① 招投标项目", "② 询配码项目", "③ 订单管理",
               "④ 生产排产", "⑤ 溯源穿透", "⑥ 总览与数量守恒"]
 VIEW_KEYS = ["bids", "codes", "orders", "production", "trace", "overview"]
 
 # 左侧操作列表（v3.2.0 名称正式化）：
 #   (分组标题, 视图 key, [(显示名, 方法名, 视图覆盖, 说明), ...])
 #   · 显示名：短、规范、无编号/星号/口语括号；完整口径放第 4 元素 tooltip
-#   · 视图覆盖：执行前要切换到的视图；None = 不切视图（单据维护组）
+#   · 视图覆盖：执行前要切换到的视图；None = 不切视图（作用于右侧当前点选行）
 #   · 方法名一律不变，保证导航 / 菜单 / 主界面快捷按钮三处共用同一份数据源
 ACTION_GROUPS = [
-    ("询报价与招投标", "bids", [
+    # v3.5.6：分组名统一为「招投标项目」；建项目 → 导明细 → 改记录连排，
+    # 导完明细不用再跨分组去「单据维护」找编辑记录。单据维护组仍保留全局入口。
+    ("招投标项目", "bids", [
         ("新增招标项目", "_new_bid", "bids", "登记新的招投标项目（项目号、名称、客户、投标日期等）"),
+        ("导入投标明细", "_import_bid_items", "bids", "从 CSV / Excel 批量导入投标明细"),
+        ("编辑记录", "_edit_selected", None, "编辑右侧当前点选的招投标项目或投标明细行"),
         ("录入投标明细", "_add_bid_item", "bids", "为选中的招标项目逐条录入投标物资明细"),
         ("登记报价", "_mark_quoted", "bids", "将选中项目状态登记为「已报价」"),
         ("登记中标", "_mark_won", "bids", "将选中项目状态登记为「中标」"),
         ("登记落标", "_mark_lost", "bids", "将选中项目状态登记为「未中标」"),
         ("生成内部订单", "_gen_internal", "bids", "按中标项目生成唯一一张内部订单"),
         ("中标转排产", "_won_to_production", "bids", "中标项目生成内部订单并进入生产排产"),
-        ("导入投标明细", "_import_bid_items", "bids", "从 CSV / Excel 批量导入投标明细"),
         ("导出招投标数据", "_export_bids", "bids", "导出当前招投标项目与投标明细"),
     ]),
     ("询配码项目", "codes", [
@@ -121,7 +124,9 @@ ACTION_GROUPS = [
 # 的显示名与说明，避免三处文案各写一份。二元组第二项：
 #   None = 沿用 ACTION_GROUPS 的视图覆盖；"" = 强制不切视图；字符串 = 强制切到该视图
 PRIMARY_ACTIONS = {
-    "bids": [("_new_bid", None), ("_add_bid_item", None),
+    # v3.5.6：与导航同序 —— 新建项目 → 导入投标明细 → 编辑记录
+    "bids": [("_new_bid", None), ("_import_bid_items", None),
+             ("_edit_selected", None), ("_add_bid_item", None),
              ("_mark_won", None), ("_gen_internal", None)],
     "codes": [("_new_code", None), ("_add_code_item", None),
               ("_submit_code", None), ("_import_code_items", None)],

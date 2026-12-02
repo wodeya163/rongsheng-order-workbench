@@ -14,7 +14,7 @@ from typing import Callable, Dict, List, Optional
 # ── 六视图元数据（顺序 = 右侧结果区 QStackedWidget 页序） ───────
 VIEWS: List[Dict[str, object]] = [
     {
-        "key": "bids", "no": "①", "name": "询报价 · 招投标",
+        "key": "bids", "no": "①", "name": "招投标项目",
         "result_title": "招投标项目", "detail_title": "投标明细",
         "desc": "统计招投标项目与报价数据；只有【中标】项目可生成内部订单并进入排产。",
         "placeholder": "项目号 / 项目名称 / 客户名称 / 招标编号",

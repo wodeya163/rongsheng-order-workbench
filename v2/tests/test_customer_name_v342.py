@@ -6,7 +6,7 @@ v3.4.2 回归（2026-11-10 · 用户第 16 轮）：客户名称统一 + 智能�
 用户口径：
   1. 「需方单位」「客户」字段统一叫「客户名称」；新增询配码项目时客户名称
      可从订单收集历史值填充列表，输入关键字即可查出相应客户名称；
-  2. 询报价与招投标的新增招标项目客户输入同样处理；
+  2. 招投标项目的新增招标项目客户输入同样处理；
   3. 订单管理的新增订单客户名称操作同样处理。
 
 锁定四条硬口径：
@@ -85,7 +85,7 @@ class Test342(unittest.TestCase):
     # ── ① 字段统一 + 别名兼容 ──────────────────────────────
 
     def test_01_version(self):
-        self.assertEqual(__version__, "3.5.5")
+        self.assertEqual(__version__, "3.5.6")
         self.assertEqual(CURRENT_SCHEMA_VERSION, 7)
         self.assertEqual(self.db.schema_version(), 7)
 

@@ -72,7 +72,7 @@ class BidTemplateV355Test(unittest.TestCase):
 
     # ── 1. 模板定义 ────────────────────────────────────────
     def test_01_version_is_355(self):
-        self.assertEqual(__version__, "3.5.5")
+        self.assertEqual(__version__, "3.5.6")
 
     def test_02_headers_are_15_and_keep_duplicate_total(self):
         h = bf.headers()

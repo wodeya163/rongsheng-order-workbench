@@ -50,7 +50,7 @@ def run_smoke(verbose: bool = True) -> dict:
     out("口径：询配码虚值不约束数量 / 订单实值是排产唯一来源 / 中标项目经内部订单产生排产数量")
     out("=" * 88)
 
-    # ① 询报价：招投标项目统计
+    # ① 招投标项目统计
     won = bids.create_project("国能沈西#1炉干渣机漏风治理改造", customer="国能沈西热电厂",
                               tender_no="GN-SX-2026-018", owner="张哥")
     bids.add_item(won["id"], "耐磨弯头", spec=r"DN250\S=8", qty=12,
@@ -65,7 +65,7 @@ def run_smoke(verbose: bool = True) -> dict:
     bids.set_status(lost["id"], models.BidStatus.LOST, "张哥")
     s = bids.summary(won["id"])
     out("")
-    out("【① 询报价 · 招投标项目统计】")
+    out("【① 招投标项目统计】")
     out(f"  {won['doc_no']} {won['project_name']}  状态：中标  "
         f"采购 ¥{s['total_purchase']:,.2f} → 报价 ¥{s['total_quote']:,.2f} "
         f"毛利 {s['profit_rate']}%")
@@ -106,7 +106,7 @@ def run_smoke(verbose: bool = True) -> dict:
     out(f"  {cp['doc_no']} {cp['project_name']}  文件：{cp['file_path']} · 已提交用户")
     for ci in codes.list_items(cp["id"]):
         out(f"    {ci['item_code']}  {ci['item_name']:<12} 虚值 {ci['qty_reference']:>6g}{ci['unit']}")
-    out("  （与询报价域零外键；虚值只统计，不进入任何下游数量公式）")
+    out("  （与招投标项目域零外键；虚值只统计，不进入任何下游数量公式）")
 
     # ④ 链路 A：一码多单
     order1 = orders.create_from_code_project(cp["id"], items=[
