@@ -78,7 +78,7 @@ class Test341(unittest.TestCase):
     # ── 需求 1：订单下拉显示项目编号 ─────────────────────
 
     def test_01_version_bumped(self):
-        self.assertEqual(__version__, "3.5.8")
+        self.assertEqual(__version__, "3.5.9")
 
     def test_02_filter_dropdown_shows_project_no(self):
         from v2.ui.contract_dialog import PurchaseContractDialog

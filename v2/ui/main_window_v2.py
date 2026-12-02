@@ -244,14 +244,13 @@ if PYSIDE_AVAILABLE:
                 fn = getattr(self, fn_name, None)
                 if fn is not None:
                     self._action(sub_bid, label, fn, view=view).setToolTip(tip)
-            sub_code = m_biz.addMenu("询配码项目")
-            for text, fn in [("新增询配码项目", self._new_code),
-                             ("录入询配码明细", self._add_code_item),
-                             ("导入配码明细", self._import_code_items),
-                             ("下载导入模板", self._download_code_template),
-                             ("提交配码文件", self._submit_code),
-                             ("查看订单批次", self._view_batches)]:
-                self._action(sub_code, text, fn, view="codes")
+            # v3.5.9：询配码子菜单也吃 ACTION_GROUPS，补录入口顺序与导航同源
+            ctitle, _ckey, code_acts = ACTION_GROUPS[1]
+            sub_code = m_biz.addMenu(ctitle)
+            for label, fn_name, view, tip in code_acts:
+                fn = getattr(self, fn_name, None)
+                if fn is not None:
+                    self._action(sub_code, label, fn, view=view).setToolTip(tip)
             sub_order = m_biz.addMenu("订单管理")
             for text, fn in [("新增订单", self._new_order),
                              ("录入订单明细", self._add_order_items),

@@ -53,14 +53,16 @@ ACTION_GROUPS = [
     ("询配码项目", "codes", [
         # v3.5.8：新增询配码项目一窗完成（项目头 + 明细录入 / 导入 / 编辑），
         # 与「新增招标项目」同一交互；后两项保留给已建项目补录。
+        # v3.5.9：对齐招投标组排布，「导入配码明细 / 录入询配码明细」紧跟
+        # 「新增询配码项目」，补录不用再翻到分组末尾；其余保持原相对顺序。
         ("新增询配码项目", "_new_code", "codes",
          "一窗完成项目头 + 询配码明细录入 / 导入 / 编辑，创建时一并保存"),
+        ("导入配码明细", "_import_code_items", "codes",
+         "为已建项目从 CSV / Excel 批量补录询配码明细（含历史兼容字段）"),
         ("录入询配码明细", "_add_code_item", "codes",
          "为已建项目逐条补录询配码明细；参考数量为虚值，仅统计"),
         ("提交配码文件", "_submit_code", "codes", "登记提交日期与文件，将询配码文件提交用户"),
         ("查看订单批次", "_view_batches", "codes", "查看一个询配码项目对应的多张外部订单"),
-        ("导入配码明细", "_import_code_items", "codes",
-         "为已建项目从 CSV / Excel 批量补录询配码明细（含历史兼容字段）"),
         ("下载导入模板", "_download_code_template", "codes", "下载询配码明细导入模板"),
         ("导出配码数据", "_export_codes", "codes", "导出询配码项目与明细"),
     ]),
@@ -138,8 +140,9 @@ PRIMARY_ACTIONS = {
     "bids": [("_new_bid", None), ("_import_bid_items", None),
              ("_edit_selected", None), ("_add_bid_item", None),
              ("_mark_won", None), ("_gen_internal", None)],
-    "codes": [("_new_code", None), ("_add_code_item", None),
-              ("_submit_code", None), ("_import_code_items", None)],
+    # v3.5.9：与导航同序 —— 新建项目 → 导入配码明细 → 录入询配码明细
+    "codes": [("_new_code", None), ("_import_code_items", None),
+              ("_add_code_item", None), ("_submit_code", None)],
     # 「单据识别建单」已在结果区头部有独立按钮，快捷栏不重复摆同一入口
     "orders": [("_new_order", None), ("_add_order_items", None),
                ("_import_order_items", None), ("_import_orders", None),

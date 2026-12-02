@@ -95,7 +95,7 @@ class ContractImport345Test(unittest.TestCase):
     # ── ① 版本 / 零迁移 ────────────────────────────────────
 
     def test_01_version_and_schema_unchanged(self):
-        self.assertEqual(__version__, "3.5.8")
+        self.assertEqual(__version__, "3.5.9")
         self.assertEqual(CURRENT_SCHEMA_VERSION, 7)
         self.assertEqual(self.db.schema_version(), 7)
         tables = [r["name"] for r in self.db.query(
