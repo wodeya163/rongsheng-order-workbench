@@ -114,10 +114,11 @@ def main() -> int:
 2. 用户程序：帮助 → 设置更新源… 填 manifest.json 的路径或网址（首次设置后记在 data/updater.json）。
 3. 用户程序启动 3 秒后自动检查；也可 帮助 → 检查更新… 手动触发。
 4. 历史版本 zip 可留在更新源目录，不被引用；本地 _old_* 备份由更新器自动滚动清理。
-5. 【GitHub 通道 v3.5.4】python tools/publish_github.py
-   校验 SHA256 后把这两个文件发成 GitHub Release 资产（清单里的 zip 会改写成
-   该 Release 的绝对直链）；客户端「设置更新源…」填 github:owner/repo 即可。
-   两条通道互不干扰，本地这份 manifest 仍是相对 zip 名。
+5. 【GitHub 通道】GitHub → Actions →「Release (GitHub 自动更新)」→ Run workflow
+   （或推 v* tag），runner 内完成打包 / 出包 / 上传 Release，避开本机上行带宽瓶颈；
+   本机兜底 python tools/publish_github.py 会校验 SHA256 后把这两个文件发成
+   Release 资产（清单里的 zip 改写成绝对直链）。客户端「设置更新源…」填
+   github:owner/repo 即可。两条通道互不干扰，本地这份 manifest 仍是相对 zip 名。
 """)
     return 0
 

@@ -106,6 +106,7 @@ def main() -> int:
         "--hidden-import", "v2.core.excelio",
         "--hidden-import", "v2.core.fields",
         "--hidden-import", "v2.core.order_fields",
+        "--hidden-import", "v2.core.bid_fields",      # v3.5.5 投标明细 15 列模板/解析
         "--hidden-import", "v2.ui.dialogs",
         "--hidden-import", "v2.ui.theme",
         "--hidden-import", "v2.ui.query_panel",

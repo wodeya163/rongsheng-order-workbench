@@ -474,8 +474,9 @@ class FrameworkV22Test(unittest.TestCase):
             bp = self.bids.create_project("Excel导入测试")
             for m in bid_mapped:
                 self.bids.add_item(bp["id"], **m)
-            self.assertEqual(self.bids.summary(bp["id"])["count"], 1)
-            self.assertEqual(self.bids.list_items(bp["id"])[0]["qty"], 12.0)
+            # v3.5.5：bid_item 模板改 15 列真实表样，示例 3 行、首行数量 15
+            self.assertEqual(self.bids.summary(bp["id"])["count"], 3)
+            self.assertEqual(self.bids.list_items(bp["id"])[0]["qty"], 15.0)
 
             # ③ 一致性检查：正常链路通过；人为超排后能被抓出
             c = self.build_code_chain()

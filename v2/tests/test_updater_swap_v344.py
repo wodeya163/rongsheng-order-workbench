@@ -54,7 +54,7 @@ class DirtyStagingTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_01_version_is_344(self):
-        self.assertEqual(__version__, "3.5.4")
+        self.assertEqual(__version__, "3.5.5")
 
     def test_02_clean_staging_returns_program_dir(self):
         program = updater.unpack_zip(self.zip_path, self.staging)

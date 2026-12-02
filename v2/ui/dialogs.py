@@ -1960,46 +1960,203 @@ if PYSIDE_AVAILABLE:
                 "参考数量为虚值，不参与下单与排产；厂家价格仅作询价信息。")
             self.accept()
 
+    # ── 投标明细导入向导（v3.5.5 · 对齐 15 列真实表样）────────
+
+    class ImportBidItemsDialog(ThemedDialog):
+        """选项目 → 选 .xlsx/.csv/.tsv → 自动定位表头 + 按列序号映射 → 预览 → 导入。
+
+        张哥 2026-12-02 的表样里 G1 / L1 都叫「合计」、J1 表头含换行、
+        G/M 是公式、K/L 是空占位，且表头不粗体不填色。这里全部交给
+        core/bid_fields.py 按列序号处理，并把识别 / 跳过 / 未识别列显示出来，
+        不再出现「未读到有效数据行」这种没法排查的提示。
+        """
+        PREVIEW_HEADERS = ["物资名称", "规格型号", "品牌/类别", "单位", "数量",
+                           "采购预算", "报价系数", "对外报价", "备注"]
+
+        def __init__(self, parent, db, project_id=None):
+            super().__init__(
+                parent, "导入投标明细 · CSV / Excel",
+                "支持 15 列真实表样与旧 8 列模板；表头自动定位，重复「合计」/ 公式列自动跳过",
+                width=1120, height=660)
+            self.db = db
+            self.report: Optional[Dict[str, Any]] = None
+            self.result: Optional[Dict[str, Any]] = None
+
+            top = QHBoxLayout()
+            top.addWidget(QLabel("目标项目："))
+            self.combo = QComboBox()
+            projects = db.query("SELECT * FROM bid_projects ORDER BY id")
+            for r in projects:
+                self.combo.addItem(f"{r['doc_no']}  {r['project_name']}  [{r['status']}]",
+                                   r["id"])
+            if project_id is not None:
+                idx = self.combo.findData(project_id)
+                if idx >= 0:
+                    self.combo.setCurrentIndex(idx)
+            top.addWidget(self.combo, 1)
+            btn_file = QPushButton("选择文件…")
+            btn_file.setObjectName("Primary")
+            btn_file.clicked.connect(self._choose_file)
+            top.addWidget(btn_file)
+            btn_tpl = QPushButton("下载导入模板")
+            btn_tpl.clicked.connect(self._download_template)
+            top.addWidget(btn_tpl)
+            self.body_layout.addLayout(top)
+
+            self.path_label = theme.label("尚未选择文件", "DialogHint")
+            self.body_layout.addWidget(self.path_label)
+            self.summary = theme.label("识别列 0 / 有效行 0 / 跳过 0 / 提示 0",
+                                       "DialogCount")
+            self.body_layout.addWidget(self.summary)
+
+            self.table = theme.style_table(QTableWidget())
+            self.table.setObjectName("ImportPreview")
+            self._set_preview([], [])
+            self.body_layout.addWidget(self.table, 1)
+
+            self.issues = QTextEdit()
+            self.issues.setReadOnly(True)
+            self.issues.setPlainText("导入报告：选择文件后显示逐行校验结果。")
+            self.issues.setMaximumHeight(108)
+            self.body_layout.addWidget(self.issues)
+
+            self._box = self.add_buttons(ok_text="导入 0 行", cancel_text="取消",
+                                         on_ok=self._do_import)
+            self._ok_btn = next((b for b in self._box.buttons()
+                                 if b.objectName() == "Primary"), None)
+            if self._ok_btn:
+                self._ok_btn.setEnabled(False)
+            if not projects:
+                self.path_label.setText("请先「新建招标项目」创建项目头，再导入明细")
+
+        def _set_preview(self, headers, rows):
+            self.table.setColumnCount(len(headers) or 1)
+            self.table.setHorizontalHeaderLabels(headers or ["（等待选择文件）"])
+            self.table.setRowCount(len(rows))
+            for i, row in enumerate(rows):
+                for j, value in enumerate(row):
+                    self.table.setItem(i, j, QTableWidgetItem(
+                        "" if value is None else str(value)))
+            if headers:
+                self.table.resizeColumnsToContents()
+                for c in range(self.table.columnCount()):
+                    if self.table.columnWidth(c) > 168:
+                        self.table.setColumnWidth(c, 168)
+                self.table.horizontalHeader().setSectionResizeMode(
+                    min(1, len(headers) - 1), QHeaderView.Stretch)
+
+        def _choose_file(self):
+            path = theme.pick_path(
+                self, "选择投标明细文件", mode="open",
+                filters="Excel / CSV（*.xlsx *.csv *.tsv）;;Excel 工作簿 (*.xlsx);;"
+                        "CSV / TSV (*.csv *.tsv);;所有文件 (*.*)")
+            if path:
+                self._load(path)
+
+        def _download_template(self):
+            path = theme.pick_path(
+                self, "另存投标明细导入模板", mode="save",
+                default_name="投标明细导入模板.xlsx",
+                filters="Excel 工作簿 (*.xlsx);;CSV (*.csv)")
+            if path:
+                excelio.export_template(path, "bid_item")
+                theme.notify(self, "模板已生成",
+                             f"已保存：{path}\n\n15 列与源表一致："
+                             "「合计」「对外报价」已写成公式，导入时由程序重算；"
+                             "请填 物资名称 / 规格型号 / 单位 / 数量 / 采购预算 / 报价系数。")
+
+        def _preview_rows(self, items):
+            out = []
+            for it in items[:50]:
+                ratio = float(it["quote_ratio"] or 1.0) or 1.0
+                price = float(it["purchase_price"] or 0.0)
+                out.append([it["product_name"], it["spec"], it["category"],
+                            it["unit"], it["qty"], price, ratio,
+                            round(price / ratio, 2), it["remark"]])
+            return out
+
+        def _load(self, path: str):
+            try:
+                rep = excelio.parse_bid_item_file(path)
+            except Exception as exc:
+                theme.notify(self, "读取失败", str(exc), kind="error")
+                return
+            self.report = rep
+            self.path_label.setText(f"文件：{path}")
+            fatal = sum(1 for i in rep["issues"] if i.get("fatal"))
+            warns = len(rep["issues"]) - fatal
+            self.summary.setText(
+                f"表头第 {rep['header_row']} 行 / 识别列 {len(rep['matched'])} / "
+                f"有效行 {len(rep['items'])} / 跳过 {fatal} / 提示 {warns}；"
+                f"跳过列 {len(rep['skipped'])} / 未识别列 {len(rep['ignored'])}")
+            self._set_preview(self.PREVIEW_HEADERS, self._preview_rows(rep["items"]))
+            lines = [f"第 {i['row']} 行 [{'跳过' if i.get('fatal') else
+                                        ('提示' if i['level'] == 'warn' else '说明')}] "
+                     f"{i['reason']}" for i in rep["issues"]]
+            if rep["skipped"]:
+                lines.append("已跳过的列（序号 / 公式 / 占位，不入库）：" +
+                             "、".join(rep["skipped"][:8]))
+            if rep["ignored"]:
+                lines.append("未识别列（已忽略）：" + "、".join(rep["ignored"]))
+            if len(rep["items"]) > 50:
+                lines.append(f"预览仅显示前 50 行，实际将导入 {len(rep['items'])} 行")
+            self.issues.setPlainText("\n".join(lines) if lines else "全部数据行校验通过")
+            if self._ok_btn:
+                self._ok_btn.setText(f"导入 {len(rep['items'])} 行")
+                self._ok_btn.setEnabled(bool(rep["items"]) and self.combo.count() > 0)
+
+        def _do_import(self):
+            if not self.report or not self.report["items"]:
+                theme.notify(self, "无法导入",
+                             "没有有效明细行；请查看下方导入报告里的表头与列识别结果",
+                             kind="warn")
+                return
+            pid = self.combo.currentData()
+            if pid is None:
+                theme.notify(self, "无法导入", "请先创建并选择目标招标项目", kind="warn")
+                return
+            from ..domains import BidService
+            service = BidService(self.db)
+            ok, failed = 0, []
+            for item, line_no in zip(self.report["items"],
+                                     self.report["item_rows"]):
+                try:
+                    service.add_item(pid, **item)
+                    ok += 1
+                except Exception as exc:
+                    failed.append(f"第 {line_no} 行：{exc}")
+            self.result = {"count": ok, "failed": failed}
+            if failed:
+                theme.notify(self, "部分导入失败",
+                             f"成功 {ok} 行，失败 {len(failed)} 行：\n" +
+                             "\n".join(failed[:8]), kind="warn")
+            else:
+                theme.notify(self, "导入完成",
+                             f"已导入 {ok} 行投标明细。\n"
+                             "对外报价 = 采购预算 ÷ 报价系数，由程序自动重算；"
+                             "表里的「合计」列不入库。")
+            self.accept()
+
     # ── 导入明细（兼容旧入口）───────────────────────────────
 
     def import_items(parent, db, kind: str) -> int:
         """
-        兼容旧入口：询配码明细转新的导入向导（预览 + 错行报告 + 单事务）；
-        其余类型（投标明细）沿用模板列映射。返回成功行数。
+        兼容旧入口：询配码明细 / 投标明细都转新版导入向导（预览 + 逐行报告）。
+        返回成功行数。
         """
         if kind == "code_item":
             dlg = ImportCodeItemsDialog(parent, db)
             if dlg.exec() == QDialog.Accepted and dlg.result:
                 return dlg.result["count"]
             return 0
-        rows = db.query("SELECT * FROM bid_projects ORDER BY id")
-        label = lambda r: f"{r['doc_no']}  {r['project_name']}  [{r['status']}]"
-        title = "导入投标明细"
-        if not rows:
-            theme.notify(parent, title, "请先创建对应的项目头", kind="warn")
+        if kind == "bid_item":
+            dlg = ImportBidItemsDialog(parent, db)
+            if dlg.exec() == QDialog.Accepted and dlg.result:
+                return dlg.result["count"]
             return 0
-        picked = ask(parent, title, [{
-            "key": "project_id", "label": "目标项目", "type": "combo",
-            "options": options_from(rows, label), "required": True,
-        }])
-        if not picked:
-            return 0
-        path = theme.pick_path(
-            parent, "选择文件", mode="open",
-            filters="Excel/CSV (*.xlsx *.csv *.tsv);;Excel (*.xlsx);;CSV (*.csv *.tsv)")
-        if not path:
-            return 0
-        data = excelio.map_template_rows(kind, excelio.import_rows(path))
-        if not data:
-            theme.notify(parent, title, "未读到有效数据行（请检查模板列名与首行）",
-                         kind="warn")
-            return 0
-        from ..domains import BidService
-        service = BidService(db)
-        for item in data:
-            service.add_item(picked["project_id"], **item)
-        theme.notify(parent, title, f"成功导入 {len(data)} 行明细")
-        return len(data)
+        # v3.5.5：旧 body 只对 bid_item 有意义且没有预览/诊断，
+        # 现已全部收进 ImportBidItemsDialog；未知类型直接显式报错。
+        raise ValueError(f"未知导入类型：{kind}")
 
 else:
 
@@ -2011,6 +2168,7 @@ else:
         pass
 
     ImportCodeItemsDialog = ThemedDialog   # type: ignore[misc,assignment]
+    ImportBidItemsDialog = ThemedDialog    # type: ignore[misc,assignment]
     NewOrderDialog = ThemedDialog         # type: ignore[misc,assignment]
     AddOrderItemsDialog = ThemedDialog    # type: ignore[misc,assignment]
     ImportOrderItemsDialog = ThemedDialog # type: ignore[misc,assignment]

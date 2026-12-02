@@ -11,6 +11,9 @@ Excel / CSV 数据通道（v2.2 P1）
 ★ 2026-11-06：询配码明细 10 字段由 core/fields.py 定义；
   订单头 8 字段 + 明细 9 字段由 core/order_fields.py 定义（v2.3）。
   本模块负责 CSV/Excel 读写与表头解析，不再自己维护列名清单。
+★ 2026-12-02 v3.5.5：投标明细改 15 列真实表样，由 core/bid_fields.py 定义。
+  该表有两个「合计」重名列、含换行的表头、公式列与空占位列，
+  因此走「原始二维行 + 列序号映射」，不再经过 import_rows() 的 list[dict]。
 """
 import csv
 import io
@@ -19,6 +22,7 @@ from typing import Any, Dict, List, Sequence, Tuple
 
 from . import fields as fdefs
 from . import order_fields as ofdefs
+from . import bid_fields as bdefs
 
 try:
     from openpyxl import Workbook, load_workbook
@@ -38,13 +42,13 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
         "fields": fdefs.CODE_ITEM_KEYS,
         "sample": fdefs.sample_row(),
     },
+    # v3.5.5：对齐张哥 2026-12-02 的 15 列表样（两个「合计」重名列、含换行表头、
+    # 公式列与空占位列），表头/示例/字段映射全部由 core/bid_fields.py 单一来源给出。
     "bid_item": {
         "title": "投标明细导入模板",
-        "headers": ["产品名称", "规格", "类别", "单位", "数量", "采购单价",
-                    "报价比率", "备注"],
-        "fields": ["product_name", "spec", "category", "unit", "qty",
-                   "purchase_price", "quote_ratio", "remark"],
-        "sample": ["耐磨弯头", "DN250", "管件", "件", 12, 1800.0, 0.85, ""],
+        "headers": bdefs.headers(),
+        "fields": bdefs.DB_KEYS,
+        "samples": bdefs.sample_rows(),
     },
     # 2026-11-06 v2.3：订单头 8 字段 + 明细 9 字段，每行 = 一张订单的一条明细
     "order": {
@@ -200,10 +204,13 @@ def map_template_rows(kind: str, rows: List[Dict[str, Any]]) -> List[Dict[str, A
 
     code_item 走 core/fields.py 的 10 字段解析（支持别名、编码与错行报告），
     保持旧签名：只返回成功行；需要完整报告请用 parse_code_item_file()。
-    bid_item 仍按固定模板表头映射。
+    v3.5.5：bid_item 走 core/bid_fields.py 的 15 列解析（兼容旧 8 列模板），
+    需要完整报告请用 parse_bid_item_file()。
     """
     if kind == "code_item":
         return fdefs.parse_rows(rows)["items"]
+    if kind == "bid_item":
+        return bdefs.parse_dict_rows(rows)["items"]
     if kind == "order":
         # 兼容旧签名：把分组结果摊平成「订单头 + 明细」的行字典；
         # 向导与批量建单请用 parse_order_file()，那里才有完整分组与错行报告。
@@ -303,12 +310,44 @@ def parse_order_item_file(path: str, sheet: str | int = 0) -> Dict[str, Any]:
     return report
 
 
+def parse_bid_item_file(path: str, sheet: str | int = 0) -> Dict[str, Any]:
+    """v3.5.5 投标明细文件 → 完整导入报告（15 列真实表样 / 旧 8 列模板通吃）。
+
+    刻意走 import_raw_rows() 的原始二维行：用户表里 G1 与 L1 都叫「合计」，
+    import_rows() 转成 dict 会互相覆盖；这里按【列序号】定位，重名不受影响。
+    表头可在前 12 行任意位置，公式列/空占位列/序号列显式跳过。
+    """
+    matrix = import_raw_rows(path, sheet)
+    report = bdefs.parse_matrix(matrix)
+    report.update({"path": path, "sheet": sheet})
+    return report
+
+
 def export_template(path: str, kind: str) -> str:
     if kind not in TEMPLATES:
         raise ValueError(f"未知模板：{kind}")
     tpl = TEMPLATES[kind]
     rows = tpl.get("samples") or [tpl["sample"]]
-    return export_workbook(path, {tpl["title"]: (tpl["headers"], rows)})
+    out = export_workbook(path, {tpl["title"]: (tpl["headers"], rows)})
+    if kind == "bid_item" and HAS_OPENPYXL and str(out).lower().endswith(".xlsx"):
+        _write_bid_formulas(out, len(rows))
+    return out
+
+
+def _write_bid_formulas(path: str, nrows: int) -> None:
+    """xlsx 模板里把「合计」「对外报价」写成和源表一致的公式（CSV 保留示例数值）。
+
+    openpyxl 写的公式没有缓存值，data_only 读取时是 None；这两列本来就在
+    bid_fields 的 skip 名单里，不影响导入。
+    """
+    from openpyxl import load_workbook
+    wb = load_workbook(path)
+    ws = wb.worksheets[0]
+    for r in range(2, nrows + 2):
+        for col, tpl in bdefs.FORMULAS.items():
+            ws.cell(row=r, column=col + 1).value = tpl.format(r=r)
+    wb.save(path)
+    wb.close()
 
 
 def _safe_sheet_name(name: str, used: List[str]) -> str:
