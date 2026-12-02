@@ -39,10 +39,32 @@ class BidCodeActionsMixin:
     # ── ① 招投标项目动作 ─────────────────────────────────────
 
     def _new_bid(self):
-        data = dialogs.ask(self, "新建招投标项目", dialogs.bid_project_fields())
-        if data:
-            p = self.bids.create_project(**data)
-            return p["doc_no"]
+        """v3.5.7 一窗式建项目：项目头 + 投标明细（手工录入 / 文件导入）一次落库。
+
+        对话框只收集 result_spec()，落库仍走服务层；逐行捕获异常，
+        一行坏数据不会把已建好的项目头一起回滚掉。
+        """
+        dlg = dialogs.NewBidProjectDialog(self, self.db)
+        if dlg.exec() != QDialog.Accepted or not dlg.result:
+            return None
+        spec = dlg.result
+        p = self.bids.create_project(**spec["project"])
+        items = spec.get("items", [])
+        ok, failed = 0, []
+        for idx, item in enumerate(items, 1):
+            try:
+                self.bids.add_item(p["id"], **item)
+                ok += 1
+            except Exception as exc:                 # noqa: BLE001
+                failed.append(f"第 {idx} 行：{exc}")
+        msg = f"{p['doc_no']} 已创建"
+        msg += (f"，投标明细 {ok}/{len(items)} 行" if items else
+                "（明细留空，可后续用「导入投标明细」补录）")
+        if failed:
+            theme.notify(self, "部分明细未保存",
+                         "项目已创建，以下明细未能入库：\n" + "\n".join(failed[:8]),
+                         kind="warn")
+        return msg
 
     def _add_bid_item(self):
         pid = self._require(self.tbl_bids, "招投标项目")

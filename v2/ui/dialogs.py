@@ -45,6 +45,9 @@ if PYSIDE_AVAILABLE:
     from .datefield import DatePicker             # noqa: E402  v3.2.0 统一日历选择
     from .customerfield import CustomerComboBox   # noqa: E402  v3.4.2 客户名称检索
     from .partyfield import PartyComboBox         # noqa: E402  v3.4.5 合同需方/供方检索
+    # v3.5.7：新建招投标项目一窗式（项目头 + 明细录入/导入）独立成模块，
+    # 这里保持同名再导出，主窗口与测试继续用 dialogs.NewBidProjectDialog。
+    from .bid_project_dialog import NewBidProjectDialog  # noqa: E402,F401
 
     def _brief(text: Any, limit: int = 88) -> str:
         """审计 JSON 摘要：单行 + 截断，避免撑爆表格列宽"""
@@ -2173,6 +2176,7 @@ else:
     AddOrderItemsDialog = ThemedDialog    # type: ignore[misc,assignment]
     ImportOrderItemsDialog = ThemedDialog # type: ignore[misc,assignment]
     ImportOrdersDialog = ThemedDialog     # type: ignore[misc,assignment]
+    NewBidProjectDialog = ThemedDialog    # type: ignore[misc,assignment]
 
     def ask(*args, **kwargs):
         raise RuntimeError("未安装 PySide6，对话框不可用")

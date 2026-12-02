@@ -11,8 +11,8 @@ v3.5.6 回归：操作导航命名与操作顺序（2026-12-02）
   1 分组标题 / 业务子菜单 / 视图徽标 / 查询菜单 / 查询面板 / 窗口标题
     与品牌副标题统一「招投标项目」，源码里不再残留旧显示名
   2 ACTION_GROUPS["bids"] 与 PRIMARY_ACTIONS["bids"] 前三项同序：
-    新增招标项目 → 导入投标明细 → 编辑记录
-  3 招投标分组里的「编辑记录」view=None（不切视图、作用于当前点选行），
+    新增招标项目 → 导入投标明细 → 编辑招投标
+  3 招投标分组里的「编辑招投标」view=None（不切视图、作用于当前点选行），
     第 ⑥ 分组「单据维护」的全局编辑记录入口仍保留
   4 实建窗口的导航树 / 业务子菜单 / 快捷栏按钮顺序与数据源一致
 
@@ -33,7 +33,7 @@ from v2.ui.panels.common import PRIMARY_ACTIONS, find_action   # noqa: E402
 from v2.ui.query_panel import VIEWS                           # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-LEADING = ["新增招标项目", "导入投标明细", "编辑记录"]
+LEADING = ["新增招标项目", "导入投标明细", "编辑招投标"]
 LEADING_FNS = ["_new_bid", "_import_bid_items", "_edit_selected"]
 LEGACY_NAMES = ("询报价与招投标", "询报价 · 招投标", "询报价·招投标",
                 "① 询报价", "「① 询报价 · 生成内部订单」")
@@ -51,10 +51,10 @@ class VersionTest(unittest.TestCase):
     """版本号四处一致：源码 / version_info / 发布清单 / 冻结包"""
 
     def test_01_version(self):
-        self.assertEqual(__version__, "3.5.6")
+        self.assertEqual(__version__, "3.5.7")
         info = (ROOT / "version_info.txt").read_text(encoding="utf-8")
-        self.assertIn("(3, 5, 6, 0)", info)
-        self.assertIn("'3.5.6.0'", info)
+        self.assertIn("(3, 5, 7, 0)", info)
+        self.assertIn("'3.5.7.0'", info)
 
 
 class NamingTest(unittest.TestCase):
@@ -87,7 +87,7 @@ class NamingTest(unittest.TestCase):
 
 
 class OrderTest(unittest.TestCase):
-    """② 三处入口同序：新增 → 导入明细 → 编辑记录"""
+    """② 三处入口同序：新增 → 导入明细 → 编辑招投标"""
 
     def test_06_nav_first_three_actions(self):
         acts = _bid_group()[2]
@@ -103,8 +103,9 @@ class OrderTest(unittest.TestCase):
     def test_08_edit_action_does_not_switch_view(self):
         act = _bid_group()[2][2]
         self.assertEqual(len(act), 4)
-        self.assertEqual(act[0], "编辑记录")
-        self.assertIsNone(act[2], "编辑记录必须作用于当前点选行，不能切到 bids")
+        self.assertEqual(act[0], "编辑招投标")
+        self.assertIsNone(act[2], "编辑招投标必须作用于当前点选行，不能切到 bids")
+        self.assertEqual(find_action("_edit_selected", "bids")[0], "编辑招投标")
         self.assertTrue(act[3].strip())
         self.assertIsNone(find_action("_edit_selected", "bids")[2])
 
@@ -151,6 +152,9 @@ class GlobalMaintenanceTest(unittest.TestCase):
                 entry = find_action("_edit_selected", view)
                 self.assertEqual(entry[0], "编辑记录")
                 self.assertIsNone(entry[2])
+                self.assertEqual(
+                    entry[3], "编辑右侧当前点选的主结果或明细行",
+                    "非招投标视图必须回落到单据维护组的通用条目")
 
 
 class LiveWindowTest(unittest.TestCase):
@@ -215,8 +219,10 @@ class LiveWindowTest(unittest.TestCase):
                     if w is not None and w.objectName() == "MoreActions")
         labels = [a.text() for a in more.menu().actions()]
         self.assertEqual(labels[:3], LEADING)
-        self.assertEqual(labels.count("编辑记录"), 2,
-                         "招投标分组 + 单据维护组应各有一个编辑记录入口")
+        self.assertEqual(labels.count("编辑招投标"), 1,
+                         "招投标分组的编辑入口已改名")
+        self.assertEqual(labels.count("编辑记录"), 1,
+                         "单据维护组仍保留全局编辑记录入口")
 
 
 if __name__ == "__main__":

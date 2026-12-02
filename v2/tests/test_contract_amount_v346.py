@@ -117,7 +117,7 @@ class ContractAmountParserTest(unittest.TestCase):
     # ① 版本 / 零迁移 ------------------------------------------------
 
     def test_01_version_and_schema(self):
-        self.assertEqual(__version__, "3.5.6")
+        self.assertEqual(__version__, "3.5.7")
         self.assertEqual(CURRENT_SCHEMA_VERSION, 7)
         db = Database(":memory:")
         try:

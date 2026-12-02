@@ -33,12 +33,15 @@ VIEW_KEYS = ["bids", "codes", "orders", "production", "trace", "overview"]
 #   · 视图覆盖：执行前要切换到的视图；None = 不切视图（作用于右侧当前点选行）
 #   · 方法名一律不变，保证导航 / 菜单 / 主界面快捷按钮三处共用同一份数据源
 ACTION_GROUPS = [
-    # v3.5.6：分组名统一为「招投标项目」；建项目 → 导明细 → 改记录连排，
-    # 导完明细不用再跨分组去「单据维护」找编辑记录。单据维护组仍保留全局入口。
+    # v3.5.6 分组名统一为「招投标项目」；v3.5.7 第三项改名「编辑招投标」，
+    # 明确它只作用于右侧当前点选的招投标项目 / 投标明细行。
+    # 导完明细不用再跨分组去「单据维护」找编辑；全局入口仍保留。
     ("招投标项目", "bids", [
-        ("新增招标项目", "_new_bid", "bids", "登记新的招投标项目（项目号、名称、客户、投标日期等）"),
+        ("新增招标项目", "_new_bid", "bids",
+         "一窗完成项目头 + 投标明细录入 / 导入，创建时一并保存"),
         ("导入投标明细", "_import_bid_items", "bids", "从 CSV / Excel 批量导入投标明细"),
-        ("编辑记录", "_edit_selected", None, "编辑右侧当前点选的招投标项目或投标明细行"),
+        ("编辑招投标", "_edit_selected", None,
+         "编辑右侧当前点选的招投标项目或投标明细行（全局「编辑记录」在单据维护组）"),
         ("录入投标明细", "_add_bid_item", "bids", "为选中的招标项目逐条录入投标物资明细"),
         ("登记报价", "_mark_quoted", "bids", "将选中项目状态登记为「已报价」"),
         ("登记中标", "_mark_won", "bids", "将选中项目状态登记为「中标」"),
@@ -124,7 +127,7 @@ ACTION_GROUPS = [
 # 的显示名与说明，避免三处文案各写一份。二元组第二项：
 #   None = 沿用 ACTION_GROUPS 的视图覆盖；"" = 强制不切视图；字符串 = 强制切到该视图
 PRIMARY_ACTIONS = {
-    # v3.5.6：与导航同序 —— 新建项目 → 导入投标明细 → 编辑记录
+    # v3.5.7：与导航同序 —— 新建项目 → 导入投标明细 → 编辑招投标
     "bids": [("_new_bid", None), ("_import_bid_items", None),
              ("_edit_selected", None), ("_add_bid_item", None),
              ("_mark_won", None), ("_gen_internal", None)],
@@ -146,8 +149,15 @@ PRIMARY_ACTIONS = {
 
 
 def find_action(fn_name: str, prefer_view: str = "") -> tuple:
-    """按方法名从 ACTION_GROUPS 找 (显示名, 方法名, 视图, 说明)；找不到返回空元组"""
+    """按方法名从 ACTION_GROUPS 找 (显示名, 方法名, 视图, 说明)；找不到返回空元组。
+
+    v3.5.7：单据维护组（key=None）是【全局通用】条目。当目标视图没有专属
+    同名动作时，应回落到全局条目，而不是拿第一个业务分组的动作名。
+    否则招投标组把「编辑记录」改名「编辑招投标」后，其它视图查
+    _edit_selected 会拿到「编辑招投标」这种带域名的标签。
+    """
     fallback = ()
+    generic = ()
     for title, key, acts in ACTION_GROUPS:
         for act in acts:
             if act[1] != fn_name:
@@ -156,9 +166,11 @@ def find_action(fn_name: str, prefer_view: str = "") -> tuple:
                      act[3] if len(act) > 3 else "")
             if key == prefer_view:
                 return entry
+            if key is None and not generic:
+                generic = entry
             if not fallback:
                 fallback = entry
-    return fallback
+    return generic or fallback
 
 # 右侧表格 → 维护域实体。主结果与明细下钻都可作为编辑/作废/删除的作用对象。
 # 键用 id(table) 而不是 Qt 对象本身，避免 PySide6 包装对象的哈希差异。
