@@ -10,7 +10,7 @@
 回到主界面选中项目 → 再点「导入投标明细」选项目选文件。四步、两个窗口。
 
 新链路：本窗口一次收齐
-    ① 项目头 6 字段（项目名称 / 客户名称 / 招标编号 / 投标日期 / 负责人 / 备注）
+    ① 项目头 7 字段（项目名称 / 客户名称 / 项目来源 / 招标编号 / 投标日期 / 负责人 / 备注）
     ② 9 列可编辑明细表格（手工逐行录，或「导入投标明细…」从文件追加）
     ③ 点「创建项目并保存明细」→ 主窗口一次 create_project + 逐行 add_item
 
@@ -41,6 +41,7 @@ from . import theme
 from .base_dialog import ThemedDialog
 from .customerfield import CustomerComboBox
 from .datefield import DatePicker
+from .projectsourcefield import ProjectSourceComboBox
 
 # 表格列（与 ImportBidItemsDialog.PREVIEW_HEADERS 同序，便于两处核对）
 HEADERS = ["物资名称", "规格型号", "品牌/类别", "单位", "数量",
@@ -72,7 +73,7 @@ class NewBidProjectDialog(ThemedDialog):
         super().__init__(
             parent, "新建招投标项目",
             "一窗完成：填项目头 → 手工录入投标明细或直接导入文件 → 一次保存",
-            width=1200, height=760)
+            width=1200, height=780)
         self.db = db
         self.result: Optional[Dict[str, Any]] = None
         self.report: Optional[Dict[str, Any]] = None
@@ -80,7 +81,7 @@ class NewBidProjectDialog(ThemedDialog):
         v = self.body_layout
 
         # ── ① 项目头 ────────────────────────────────────────
-        head = QLabel("项目头 · 6 字段（仅项目名称必填）")
+        head = QLabel("项目头 · 7 字段（仅项目名称必填）")
         head.setObjectName("SectionTitle")
         v.addWidget(head)
         grid = QGridLayout()
@@ -92,6 +93,8 @@ class NewBidProjectDialog(ThemedDialog):
         self.edit_name = QLineEdit()
         self.edit_name.setPlaceholderText("如：中山粤海能源磨煤机备件采购")
         self.edit_customer = CustomerComboBox(parent=self, db=db)
+        # v3.5.10：项目来源可下拉选，也可直接手输（预设 + 历史候选自动累积）
+        self.edit_source = ProjectSourceComboBox(parent=self, db=db)
         self.edit_tender_no = QLineEdit()
         self.edit_tender_no.setPlaceholderText("招标编号（可留空）")
         self.edit_bid_date = DatePicker(value=date.today().isoformat())
@@ -102,6 +105,7 @@ class NewBidProjectDialog(ThemedDialog):
         for i, (cap, w) in enumerate((
                 ("招投标项目名称 *", self.edit_name),
                 ("客户名称", self.edit_customer),
+                ("项目来源", self.edit_source),
                 ("招标编号", self.edit_tender_no),
                 ("投标日期", self.edit_bid_date),
                 ("负责人", self.edit_owner),
@@ -359,6 +363,7 @@ class NewBidProjectDialog(ThemedDialog):
             "project": {
                 "project_name": self.edit_name.text().strip(),
                 "customer": self.edit_customer.text().strip(),
+                "project_source": self.edit_source.source_value(),
                 "tender_no": self.edit_tender_no.text().strip(),
                 "bid_date": self.edit_bid_date.text().strip(),
                 "owner": self.edit_owner.text().strip(),

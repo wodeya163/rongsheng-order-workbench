@@ -238,9 +238,21 @@
         快捷栏 / 更多操作四处同源（主窗口 894 行，守住 <900 护栏）。
         新增 test_nav_codes_v359.py 13 项专项回归。schema 仍 v7、零 DDL 改动。
 
+  3.5.10 招投标 / 询配码项目新增「项目来源」（2026-12-03）：
+        两个新建窗口的项目头由 6 字段扩到 7 字段，新增「项目来源」输入——
+        可编辑下拉（预设四值 + 历史候选自动累积 + 关键字包含匹配），
+        也可直接手输任意新来源，按原文落库。
+        新增 core/project_sources.py（候选口径单一来源）与
+        ui/projectsourcefield.py（ProjectSourceComboBox）；
+        bid_projects / code_projects 各补一列 project_source，
+        走 SCHEMA_ADDITIONS 幂等补列，schema_meta 仍 v7、历史项目留空。
+        服务层两个 create_project 接收该字段；「编辑记录 / 编辑招投标」
+        可改，主结果表新增「项目来源」列并纳入模糊检索，导出 SELECT * 自动带出。
+        新增 test_project_source_v3510.py 专项回归。
+
 设计文档：docs/系统框架设计_v2.2.md
 """
-__version__ = "3.5.9"
+__version__ = "3.5.10"
 
 # ── 品牌与程序集名称（v3.4.3 单一数据源）────────────────────
 # UI、Word 模板、打包脚本、发布脚本、更新器一律引用这里的常量，禁止再写死字面量。

@@ -49,10 +49,10 @@ class VersionTest(unittest.TestCase):
     """版本号四处一致：源码 / version_info / 发布清单 / 冻结包"""
 
     def test_01_version(self):
-        self.assertEqual(__version__, "3.5.9")
+        self.assertEqual(__version__, "3.5.10")
         info = (ROOT / "version_info.txt").read_text(encoding="utf-8")
-        self.assertIn("(3, 5, 9, 0)", info)
-        self.assertIn("'3.5.9.0'", info)
+        self.assertIn("(3, 5, 10, 0)", info)
+        self.assertIn("'3.5.10.0'", info)
 
 
 class DataSourceTest(unittest.TestCase):

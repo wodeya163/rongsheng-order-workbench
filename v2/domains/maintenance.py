@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional
 from ..core import models
 from ..core import fields as fdefs
 from ..core import order_fields as ofdefs
+from ..core import project_sources as ps
 from ..core.db import Database, now
 from ..core.errors import (NotFoundError, ReferencedError, StateError,
                            ValidationError)
@@ -59,7 +60,11 @@ ENTITY_SPECS: Dict[str, Dict[str, Any]] = {
         "voidable": True,
         "fields": [
             _f("project_name", "招投标项目名称", required=True),
-            _f("customer", "客户名称"), _f("tender_no", "招标编号"),
+            _f("customer", "客户名称"),
+            # v3.5.10：项目来源可下拉或自填，候选在 field_defs() 里现查现补
+            _f("project_source", "项目来源（可下拉或自填）", "combo", False,
+               editable=True, options=ps.source_options()),
+            _f("tender_no", "招标编号"),
             _f("bid_date", "投标日期", "date"), _f("owner", "负责人"),
             _f("remark", "备注", "textarea"),
         ],
@@ -94,7 +99,11 @@ ENTITY_SPECS: Dict[str, Dict[str, Any]] = {
         "voidable": True,
         "fields": [
             _f("project_name", "询配码项目名称", required=True),
-            _f("customer", "客户名称"), _f("file_path", "询配码文件路径"),
+            _f("customer", "客户名称"),
+            # v3.5.10：项目来源可下拉或自填，候选在 field_defs() 里现查现补
+            _f("project_source", "项目来源（可下拉或自填）", "combo", False,
+               editable=True, options=ps.source_options()),
+            _f("file_path", "询配码文件路径"),
             _f("version", "版本"), _f("submit_date", "提交日期", "date"),
             _f("owner", "负责人"), _f("remark", "备注", "textarea"),
         ],
@@ -251,6 +260,10 @@ class MaintenanceService:
             item = dict(f)
             value = record.get(f["key"])
             item["default"] = "" if value is None else value
+            # v3.5.10：项目来源下拉每次编辑现查历史候选，并把当前值塞进
+            # 选项，避免可编辑 combo 因 findData 未命中而把已有值显示成「未填」
+            if f["key"] == "project_source":
+                item["options"] = ps.source_options(self.db, current=item["default"])
             out.append(item)
         return out
 

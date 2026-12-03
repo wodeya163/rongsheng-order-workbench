@@ -10,7 +10,7 @@
 回到主界面选中项目 → 再点「录入询配码明细」逐条录 / 「导入配码明细」选项目选文件。
 
 新链路（与 v2/ui/bid_project_dialog.py 同构）：
-    ① 项目头 6 字段（项目名称 / 客户名称 / 询配码文件路径 / 版本 / 负责人 / 备注）
+    ① 项目头 7 字段（项目名称 / 客户名称 / 项目来源 / 询配码文件路径 / 版本 / 负责人 / 备注）
     ② 10 列可编辑明细表（core/fields.py 单一来源，双击单元格改）
        工具条：添加明细行 / 删除选中行 / 清空明细 / 导入询配码明细… / 下载导入模板
     ③ 「创建项目并保存明细」→ 主窗口一次 create_project + 明细批量落库
@@ -39,6 +39,7 @@ from ..core import fields as fdefs
 from . import theme
 from .base_dialog import ThemedDialog
 from .customerfield import CustomerComboBox
+from .projectsourcefield import ProjectSourceComboBox
 from .one_window_items import (FILE_FILTERS, fmt_number, import_report_lines,
                                parse_number, report_brief)
 
@@ -58,14 +59,14 @@ class NewCodeProjectDialog(ThemedDialog):
         super().__init__(
             parent, "新建询配码项目",
             "一窗完成：填项目头 → 手工录入询配码明细或直接导入文件 → 一次保存",
-            width=1240, height=780)
+            width=1240, height=800)
         self.db = db
         self.result: Optional[Dict[str, Any]] = None
         self.report: Optional[Dict[str, Any]] = None
         v = self.body_layout
 
         # ── ① 项目头 ────────────────────────────────────────
-        head = QLabel("项目头 · 6 字段（仅项目名称必填）")
+        head = QLabel("项目头 · 7 字段（仅项目名称必填）")
         head.setObjectName("SectionTitle")
         v.addWidget(head)
         grid = QGridLayout()
@@ -77,6 +78,8 @@ class NewCodeProjectDialog(ThemedDialog):
         self.edit_name = QLineEdit()
         self.edit_name.setPlaceholderText("如：沈西热电磨煤机备件询配码")
         self.edit_customer = CustomerComboBox(parent=self, db=db)
+        # v3.5.10：项目来源可下拉选，也可直接手输（预设 + 历史候选自动累积）
+        self.edit_source = ProjectSourceComboBox(parent=self, db=db)
         self.edit_path = QLineEdit()
         self.edit_path.setPlaceholderText("询配码文件路径（可留空，也可点右侧浏览）")
         btn_path = QPushButton("浏览…")
@@ -94,6 +97,7 @@ class NewCodeProjectDialog(ThemedDialog):
         widgets = [
             ("询配码项目名称 *", self.edit_name),
             ("客户名称", self.edit_customer),
+            ("项目来源", self.edit_source),
             ("询配码文件路径", path_wrap),
             ("版本", self.edit_version),
             ("负责人", self.edit_owner),
@@ -287,6 +291,7 @@ class NewCodeProjectDialog(ThemedDialog):
             "project": {
                 "project_name": self.edit_name.text().strip(),
                 "customer": self.edit_customer.text().strip(),
+                "project_source": self.edit_source.source_value(),
                 "file_path": self.edit_path.text().strip(),
                 "version": self.edit_version.text().strip() or "V1",
                 "owner": self.edit_owner.text().strip(),

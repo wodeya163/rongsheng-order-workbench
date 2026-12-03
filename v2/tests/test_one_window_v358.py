@@ -71,10 +71,10 @@ def _first_tip(key):
 
 class VersionTest(unittest.TestCase):
     def test_01_version_is_358(self):
-        self.assertEqual(__version__, "3.5.9")
+        self.assertEqual(__version__, "3.5.10")
         info = (ROOT / "version_info.txt").read_text(encoding="utf-8")
-        self.assertIn("(3, 5, 9, 0)", info)
-        self.assertIn("'3.5.9.0'", info)
+        self.assertIn("(3, 5, 10, 0)", info)
+        self.assertIn("'3.5.10.0'", info)
 
 
 class WiringTest(unittest.TestCase):

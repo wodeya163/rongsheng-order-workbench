@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS bid_projects (
     doc_no        TEXT NOT NULL UNIQUE,        -- ZB-YYYYMM-NNNN
     project_name  TEXT NOT NULL,
     customer      TEXT,
+    project_source TEXT,                      -- v3.5.10 项目来源（下拉或手输）
     tender_no     TEXT,                        -- 招标编号
     bid_date      TEXT,
     status        TEXT NOT NULL DEFAULT '草稿',-- 草稿/已报价/中标/未中标/作废
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS code_projects (
     doc_no        TEXT NOT NULL UNIQUE,        -- XPM-YYYYMM-NNNN
     project_name  TEXT NOT NULL,
     customer      TEXT,
+    project_source TEXT,                      -- v3.5.10 项目来源（下拉或手输）
     status        TEXT NOT NULL DEFAULT '草稿',-- 草稿/已提交/部分下单/已下单/关闭
     submit_date   TEXT,                        -- 询配码文件提交用户日期
     file_path     TEXT,                        -- 提交给用户的询配码文件

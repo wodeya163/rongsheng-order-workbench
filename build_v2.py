@@ -107,6 +107,8 @@ def main() -> int:
         "--hidden-import", "v2.core.fields",
         "--hidden-import", "v2.core.order_fields",
         "--hidden-import", "v2.core.bid_fields",      # v3.5.5 投标明细 15 列模板/解析
+        "--hidden-import", "v2.core.project_sources",  # v3.5.10 项目来源单一口径
+        "--hidden-import", "v2.ui.projectsourcefield",  # v3.5.10 项目来源可编辑下拉
         "--hidden-import", "v2.ui.dialogs",
         "--hidden-import", "v2.ui.bid_project_dialog",  # v3.5.7 一窗式新建招投标项目
         "--hidden-import", "v2.ui.code_project_dialog",  # v3.5.8 一窗式新建询配码项目

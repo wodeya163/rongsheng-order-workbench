@@ -449,7 +449,8 @@ class ViewsMixin:
 
     def _refresh_bids(self):
         where, params = qbuild.build_where(
-            self.filters, ["bp.doc_no", "bp.project_name", "bp.customer", "bp.tender_no"],
+            self.filters, ["bp.doc_no", "bp.project_name", "bp.customer",
+                           "bp.project_source", "bp.tender_no"],
             status_column="bp.status", customer_column="bp.customer",
             date_column="bp.bid_date")
         base = "FROM bid_projects bp LEFT JOIN bid_items bi ON bi.bid_project_id = bp.id" + where
@@ -463,9 +464,10 @@ class ViewsMixin:
         count_sql = "SELECT COUNT(*) FROM (SELECT bp.id " + base + " GROUP BY bp.id)"
         rows, _total = self._paged_rows("bids", agg, count_sql, params)
         fill_table(self.tbl_bids,
-                   ["项目号", "招投标项目", "客户名称", "招标编号", "状态", "明细数",
-                    "采购总额", "报价总额", "内部订单"],
-                   [(r["doc_no"], r["project_name"], r["customer"], r["tender_no"],
+                   ["项目号", "招投标项目", "客户名称", "项目来源", "招标编号", "状态",
+                    "明细数", "采购总额", "报价总额", "内部订单"],
+                   [(r["doc_no"], r["project_name"], r["customer"],
+                     r["project_source"] or "—", r["tender_no"],
                      r["status"], r["item_count"], r["purchase_total"], r["quote_total"],
                      r["internal_order"] or "—") for r in rows],
                    ids=[r["id"] for r in rows], stretch_col=1)
@@ -483,7 +485,8 @@ class ViewsMixin:
 
     def _refresh_codes(self):
         where, params = qbuild.build_where(
-            self.filters, ["cp.doc_no", "cp.project_name", "cp.customer", "cp.file_path"],
+            self.filters, ["cp.doc_no", "cp.project_name", "cp.customer",
+                           "cp.project_source", "cp.file_path"],
             status_column="cp.status", customer_column="cp.customer",
             date_column="cp.submit_date")
         base = "FROM code_projects cp LEFT JOIN code_items ci ON ci.code_project_id = cp.id" + where
@@ -496,9 +499,10 @@ class ViewsMixin:
         count_sql = "SELECT COUNT(*) FROM (SELECT cp.id " + base + " GROUP BY cp.id)"
         rows, _total = self._paged_rows("codes", agg, count_sql, params)
         fill_table(self.tbl_codes,
-                   ["项目号", "询配码项目", "客户名称", "状态", "版本", "提交文件",
-                    "明细数", "虚值合计(仅统计)", "订单张数(一码多单)"],
-                   [(r["doc_no"], r["project_name"], r["customer"], r["status"],
+                   ["项目号", "询配码项目", "客户名称", "项目来源", "状态", "版本",
+                    "提交文件", "明细数", "虚值合计(仅统计)", "订单张数(一码多单)"],
+                   [(r["doc_no"], r["project_name"], r["customer"],
+                     r["project_source"] or "—", r["status"],
                      r["version"], r["file_path"], r["item_count"],
                      r["virtual_total"], r["order_count"]) for r in rows],
                    ids=[r["id"] for r in rows], stretch_col=1)

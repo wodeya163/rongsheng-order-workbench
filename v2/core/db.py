@@ -44,6 +44,10 @@ def now() -> str:
 # 注意：ALTER TABLE 只补列，CHECK / FK 约束仅在【全新建库】时由 schema.sql 生效；
 # 老库的服务层校验保证等价语义。新增列一律给 DEFAULT，保证旧数据可读。
 SCHEMA_ADDITIONS = {
+    # v3.5.10：项目来源（招投标 / 询配码两域各自一列）。
+    # 走幂等补列即可，不需要写 schema_meta 新版本，历史项目一律留空。
+    "bid_projects": [("project_source", "TEXT")],
+    "code_projects": [("project_source", "TEXT")],
     # 2026-11-06：询配码明细按张哥给定 10 字段扩展，老库自动补列
     "code_items": [
         ("inquiry_item_name", "TEXT"),

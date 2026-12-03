@@ -32,6 +32,7 @@ from ..core import docread
 from ..core import fields as fdefs
 from ..core import models
 from ..core import order_fields as ofdefs
+from ..core import project_sources as ps          # v3.5.10 项目来源单一口径
 # v3.1.2：排产附件的类别/过滤器常量已收敛到 domains.schedule + schedule_dialog，
 # 本模块不再重复导入（原先是 v2.9.3 四按钮时代的历史遗留，实际未使用）。
 from . import theme
@@ -428,6 +429,9 @@ if PYSIDE_AVAILABLE:
         return [
             {"key": "project_name", "label": "招投标项目名称", "required": True},
             {"key": "customer", "label": "客户名称", "type": "customer"},
+            # v3.5.10：项目来源下拉可手输；预设与新建窗口同源
+            {"key": "project_source", "label": "项目来源（可下拉或自填）",
+             "type": "combo", "editable": True, "options": ps.source_options()},
             {"key": "tender_no", "label": "招标编号"},
             {"key": "bid_date", "label": "投标日期", "type": "date",
              "default": date.today().isoformat()},
@@ -453,6 +457,9 @@ if PYSIDE_AVAILABLE:
         return [
             {"key": "project_name", "label": "询配码项目名称", "required": True},
             {"key": "customer", "label": "客户名称", "type": "customer"},
+            # v3.5.10：项目来源下拉可手输；预设与新建窗口同源
+            {"key": "project_source", "label": "项目来源（可下拉或自填）",
+             "type": "combo", "editable": True, "options": ps.source_options()},
             {"key": "file_path", "label": "询配码文件路径", "type": "path",
              "dialog_title": "选择询配码文件",
              "filters": "Excel / Word / PDF (*.xlsx *.xls *.xlsm *.csv "

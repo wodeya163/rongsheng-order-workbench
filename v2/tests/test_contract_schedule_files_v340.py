@@ -455,7 +455,7 @@ class UiV340Test(Fixture):
     def test_22_nav_menu_primary_actions_and_version(self):
         from v2.ui.main_window_v2 import MainWindowV2
         from v2.ui.panels.common import ACTION_GROUPS, PRIMARY_ACTIONS, find_action
-        self.assertEqual(__version__, "3.5.9")
+        self.assertEqual(__version__, "3.5.10")
         labels = [a[0] for _, _, acts in ACTION_GROUPS for a in acts]
         for name in ("排产文件", "采购合同管理", "生成采购合同", "导入采购合同"):
             self.assertIn(name, labels)

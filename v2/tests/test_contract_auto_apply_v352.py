@@ -74,7 +74,7 @@ class PrefsTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_01_version_and_schema_unchanged(self):
-        self.assertEqual(__version__, "3.5.9")
+        self.assertEqual(__version__, "3.5.10")
         self.assertEqual(CURRENT_SCHEMA_VERSION, 7,
                          "自动应用不得引入 DDL 变更")
 
